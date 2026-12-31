@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} — Prune{% endblock %}
+
+{% block content %}
+  <!-- Switch between your seeded lists -->
+  <nav class="tabs">
+    {% for g in all_groups %}
+      <a href="{{ url_for('view_group', group_id=g.id) }}"
+         class="tab {% if g.id == group.id %}active{% endif %}">
+        {{ g.name }} <small>({{ g.list_type }})</small>
+      </a>
+    {% endfor %}
+  </nav>
+
+  <!-- Result banner (shows after clicking Prune & Pick) -->
+  {% if result %}
+    <section class="card result-card {% if not result.pick %}result-empty{% endif %}">
+      {% if result.pick %}
+        <div class="result-header">
+          <div>
+            <span class="badge">Winner &middot; Score {{ result.winner_score }}</span>
+            <h2>{{ result.pick.name }}</h2>
+            <p class="muted">
+              {{ result.pick.category }}
+              {% if result.pick.estimated_cost is not none %} &middot; Cost {{ result.pick.estimated_cost }}{% endif %}
+              {% if result.pick.distance_km is not none %} &middot; {{ result.pick.distance_km }} km{% endif %}
+              {% if result.pick.tags %} &middot; Tags: {{ result.pick.tags }}{% endif %}
+            </p>
+          </div>
+          <form method="POST" action="{{ url_for('confirm_pick', group_id=group.id) }}">
+            <input type="hidden" name="item_id" value="{{ result.pick.id }}">
+            <button type="submit" class="btn btn-primary">Confirm Pick</button>
+          </form>
+        </div>
+        <p class="breakdown">
+          Picked from <strong>{{ result.survivor_count }}</strong> surviving option(s).
+          Eliminated &mdash;
+          Budget: {{ result.eliminated_by.budget }},
+          Distance: {{ result.eliminated_by.distance }},
+          Category: {{ result.eliminated_by.category }},
+          Exclusions: {{ result.eliminated_by.exclusion }},
+          Cooldown: {{ result.eliminated_by.cooldown }}.
+        </p>
+      {% else %}
+        <h2>No exact matches survived</h2>
+        {% if result.suggest_relax %}
+          <p>
+            Try relaxing your <strong>{{ result.suggest_relax }}</strong> rule &mdash;
+            it eliminated <strong>{{ result.eliminated_by[result.suggest_relax] }}</strong> option(s).
+          </p>
+        {% else %}
+          <p>Add at least one active option to this list to get started.</p>
+        {% endif %}
+        <p class="breakdown">
+          Eliminated &mdash;
+          Budget: {{ result.eliminated_by.budget }},
+          Distance: {{ result.eliminated_by.distance }},
+          Category: {{ result.eliminated_by.category }},
+          Exclusions: {{ result.eliminated_by.exclusion }},
+          Cooldown: {{ result.eliminated_by.cooldown }}.
+        </p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <div class="grid">
+    <!-- Left column: Filter & Pick form -->
+    <section class="card">
+      <h3>Prune Constraints</h3>
+      <form method="POST" action="{{ url_for('view_group', group_id=group.id) }}" class="stack">
+        {% if group.list_type != "outfits" %}
+          <label>
+            Max budget (optional)
+            <input type="number" name="max_budget" min="0" value="{{ form_values.max_budget }}" placeholder="e.g. 300">
+          </label>
+          <label>
+            Max distance in km (optional)
+            <input type="number" name="max_distance" min="0" step="0.1" value="{{ form_values.max_distance }}" placeholder="e.g. 3.5">
+          </label>
+        {% endif %}
+
+        <label>
+          Cooldown window (days)
+          <input type="number" name="cooldown_days" min="0" value="{{ form_values.cooldown_days }}">
+        </label>
+
+        <label>
+          Exclude tags (comma-separated)
+          <input type="text" name="excluded_tags" value="{{ form_values.excluded_tags }}"
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. formal, needs-iron{% else %}e.g. peanut, spicy{% endif %}">
+        </label>
+
+        <label>
+          Exclude categories (comma-separated)
+          <input type="text" name="excluded_categories" value="{{ form_values.excluded_categories }}"
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. Formal{% else %}e.g. Seafood, Italian{% endif %}">
+        </label>
+
+        <button type="submit" class="btn btn-primary">Prune &amp; Pick</button>
+      </form>
+    </section>
+
+    <!-- Right column: Add a new option -->
+    <section class="card">
+      <h3>Add to {{ group.name }}</h3>
+      <form method="POST" action="{{ url_for('add_item', group_id=group.id) }}" class="stack">
+        <label>
+          Name *
+          <input type="text" name="name" required
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. Olive Shirt + Jeans{% else %}e.g. Idli Express{% endif %}">
+        </label>
+
+        <label>
+          Category *
+          <input type="text" name="category" required
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. Casual{% else %}e.g. South Indian{% endif %}">
+        </label>
+
+        {% if group.list_type != "outfits" %}
+          <div class="row">
+            <label>
+              Estimated cost
+              <input type="number" name="estimated_cost" min="0" placeholder="200">
+            </label>
+            <label>
+              Distance (km)
+              <input type="number" name="distance_km" min="0" step="0.1" placeholder="1.5">
+            </label>
+          </div>
+        {% endif %}
+
+        <label>
+          Tags (comma-separated)
+          <input type="text" name="tags"
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. light, casual{% else %}e.g. veg, quick{% endif %}">
+        </label>
+
+        <button type="submit" class="btn">Add Option</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Active options table -->
+  <section class="card">
+    <h3>Active Options ({{ items|length }})</h3>
+    {% if items %}
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Category</th>
+            {% if group.list_type != "outfits" %}
+              <th>Cost</th>
+              <th>Distance</th>
+            {% endif %}
+            <th>Tags</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>{{ item.category }}</td>
+              {% if group.list_type != "outfits" %}
+                <td>{{ item.estimated_cost if item.estimated_cost is not none else "—" }}</td>
+                <td>{{ "%.1f km"|format(item.distance_km) if item.distance_km is not none else "—" }}</td>
+              {% endif %}
+              <td><span class="muted">{{ item.tags or "—" }}</span></td>
+              <td class="align-right">
+                <form method="POST" action="{{ url_for('archive_item', item_id=item.id) }}">
+                  <button type="submit" class="btn-link">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No active options yet. Add one above!</p>
+    {% endif %}
+  </section>
+
+  <!-- Recent confirmed picks -->
+  <section class="card">
+    <h3>Recent Confirmed Picks</h3>
+    {% if recent_events %}
+      <ul class="history">
+        {% for event in recent_events %}
+          <li>
+            <strong>{{ event.chosen_item.name }}</strong>
+            <span class="muted"> &mdash; {{ event.picked_at.strftime("%b %d, %Y") }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No confirmed picks yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}
