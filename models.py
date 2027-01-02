@@ -72,6 +72,9 @@ class OptionItem(db.Model):
 
     events = db.relationship("DecisionEvent", backref="chosen_item", lazy=True)
     ratings = db.relationship("Rating", backref="item", lazy=True)
+    highlights = db.relationship(
+        "Highlight", backref="item", lazy=True, cascade="all, delete-orphan"
+    )
 
 
 class DecisionEvent(db.Model):
@@ -100,3 +103,18 @@ class Rating(db.Model):
     )
     score = db.Column(db.Integer, nullable=False)  # 1 to 5
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+
+
+class Highlight(db.Model):
+    __tablename__ = "highlight"
+    __table_args__ = (
+        db.UniqueConstraint("item_id", "name", name="uq_item_highlight_name"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(
+        db.Integer, db.ForeignKey("option_item.id"), nullable=False
+    )
+    # Stored lowercase (e.g. "masala dosa") to prevent duplicates; displayed title-cased
+    name = db.Column(db.String(120), nullable=False)
+    upvotes = db.Column(db.Integer, default=1, nullable=False)

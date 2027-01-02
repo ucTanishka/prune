@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Feedback for {{ item.name }} — Prune{% endblock %}
+
+{% block content %}
+  <section class="card auth-card">
+    <span class="badge">{{ group.name }}</span>
+    <h2>How was {{ item.name }}?</h2>
+    <p class="muted">
+      Picked on {{ event.picked_at.strftime("%b %d, %Y") }} &middot; {{ item.category }}
+    </p>
+
+    <form method="POST" action="{{ url_for('event_feedback', event_id=event.id) }}" class="stack">
+      <label>
+        Your Rating (1 = skip next time, 5 = loved it) *
+        <select name="score" required>
+          {% for n in [5, 4, 3, 2, 1] %}
+            <option value="{{ n }}"
+              {% if existing_rating and existing_rating.score == n %}selected{% endif %}>
+              {{ n }} / 5
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="feedback-block">
+        <span class="field-title">{{ highlight_prompt }} <small class="muted">(optional)</small></span>
+
+        {% if existing_highlights %}
+          <div class="checkbox-group">
+            {% for hl in existing_highlights %}
+              <label class="checkbox-row">
+                <input type="checkbox" name="highlight_ids" value="{{ hl.id }}">
+                <span>{{ hl.name|title }} <small class="muted">({{ hl.upvotes }} vote{{ "" if hl.upvotes == 1 else "s" }})</small></span>
+              </label>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <label>
+          Add new (comma-separated)
+          <input type="text" name="new_highlights"
+                 placeholder="{% if group.list_type == 'food' %}e.g. Masala Dosa, Filter Coffee{% elif group.list_type == 'spots' %}e.g. Window seats upstairs{% else %}e.g. Pairs with white sneakers{% endif %}">
+        </label>
+      </div>
+
+      <div class="row">
+        <button type="submit" class="btn btn-primary">Save Feedback</button>
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-center">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

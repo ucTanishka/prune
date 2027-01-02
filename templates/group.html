@@ -2,7 +2,7 @@
 {% block title %}{{ group.name }} — Prune{% endblock %}
 
 {% block content %}
-  <!-- Switch between your seeded lists -->
+  <!-- Switch between your lists and shared groups -->
   <nav class="tabs">
     {% for g in all_groups %}
       <a href="{{ url_for('view_group', group_id=g.id) }}"
@@ -11,7 +11,8 @@
       </a>
     {% endfor %}
   </nav>
-    <!-- Shared group info: invite code, members & admin controls -->
+
+  <!-- Shared group info: invite code, members & admin controls -->
   {% if not group.is_personal %}
     <section class="card group-meta">
       <div class="group-meta-top">
@@ -62,11 +63,32 @@
           </div>
           <form method="POST" action="{{ url_for('confirm_pick', group_id=group.id) }}">
             <input type="hidden" name="item_id" value="{{ result.pick.id }}">
+            {% for uid in selected_attendee_ids %}
+              <input type="hidden" name="attendee_ids" value="{{ uid }}">
+            {% endfor %}
             <button type="submit" class="btn btn-primary">Confirm Pick</button>
           </form>
         </div>
+
+        {% if winner_highlights %}
+          <div class="highlights-box">
+            <strong>{{ highlight_heading }}:</strong>
+            <div class="highlight-pills">
+              {% for hl in winner_highlights %}
+                <span class="highlight-pill">
+                  {{ hl.name|title }}
+                  <small>&times;{{ hl.upvotes }}</small>
+                </span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
         <p class="breakdown">
           Picked from <strong>{{ result.survivor_count }}</strong> surviving option(s).
+          {% if auto_exclusions %}
+            Auto-excluded from attendees: <strong>{{ auto_exclusions|join(", ") }}</strong>.
+          {% endif %}
           Eliminated &mdash;
           Budget: {{ result.eliminated_by.budget }},
           Distance: {{ result.eliminated_by.distance }},
@@ -85,6 +107,9 @@
           <p>Add at least one active option to this list to get started.</p>
         {% endif %}
         <p class="breakdown">
+          {% if auto_exclusions %}
+            Auto-excluded from attendees: <strong>{{ auto_exclusions|join(", ") }}</strong>.
+          {% endif %}
           Eliminated &mdash;
           Budget: {{ result.eliminated_by.budget }},
           Distance: {{ result.eliminated_by.distance }},
@@ -101,6 +126,30 @@
     <section class="card">
       <h3>Prune Constraints</h3>
       <form method="POST" action="{{ url_for('view_group', group_id=group.id) }}" class="stack">
+        {% if group_members|length > 1 %}
+          <div class="attendee-box">
+            <span class="field-title">Who's coming?</span>
+            <div class="checkbox-group">
+              {% for gm in group_members %}
+                <label class="checkbox-row">
+                  <input type="checkbox" name="attendee_ids" value="{{ gm.user_id }}"
+                         {% if gm.user_id in selected_attendee_ids %}checked{% endif %}>
+                  <span>
+                    {{ gm.user.username }}
+                    {% if group.list_type == "food" and gm.user.default_exclusions %}
+                      <small class="muted">(excludes: {{ gm.user.default_exclusions }})</small>
+                    {% endif %}
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        {% elif group.list_type == "food" and current_user.default_exclusions %}
+          <p class="muted compact-note">
+            Your saved exclusions (<strong>{{ current_user.default_exclusions }}</strong>) apply automatically.
+          </p>
+        {% endif %}
+
         {% if group.list_type != "outfits" %}
           <label>
             Max budget (optional)
@@ -118,9 +167,9 @@
         </label>
 
         <label>
-          Exclude tags (comma-separated)
+          Extra tags to exclude today (comma-separated)
           <input type="text" name="excluded_tags" value="{{ form_values.excluded_tags }}"
-                 placeholder="{% if group.list_type == 'outfits' %}e.g. formal, needs-iron{% else %}e.g. peanut, spicy{% endif %}">
+                 placeholder="{% if group.list_type == 'outfits' %}e.g. formal, needs-iron{% else %}e.g. spicy, dairy{% endif %}">
         </label>
 
         <label>
@@ -214,15 +263,24 @@
     {% endif %}
   </section>
 
-  <!-- Recent confirmed picks -->
+  <!-- Recent confirmed picks with post-visit feedback links -->
   <section class="card">
     <h3>Recent Confirmed Picks</h3>
     {% if recent_events %}
       <ul class="history">
         {% for event in recent_events %}
-          <li>
-            <strong>{{ event.chosen_item.name }}</strong>
-            <span class="muted"> &mdash; {{ event.picked_at.strftime("%b %d, %Y") }}</span>
+          <li class="history-row">
+            <div>
+              <strong>{{ event.chosen_item.name }}</strong>
+              <span class="muted"> &mdash; {{ event.picked_at.strftime("%b %d, %Y") }}</span>
+            </div>
+            <a class="feedback-link" href="{{ url_for('event_feedback', event_id=event.id) }}">
+              {% if event.id in user_ratings_by_event %}
+                Rated {{ user_ratings_by_event[event.id] }}/5 &middot; Edit
+              {% else %}
+                Rate &amp; Recommend
+              {% endif %}
+            </a>
           </li>
         {% endfor %}
       </ul>
