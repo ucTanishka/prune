@@ -11,6 +11,39 @@
       </a>
     {% endfor %}
   </nav>
+    <!-- Shared group info: invite code, members & admin controls -->
+  {% if not group.is_personal %}
+    <section class="card group-meta">
+      <div class="group-meta-top">
+        <div>
+          <strong>Shared Group</strong> &middot; Invite Code:
+          <code class="invite-pill">{{ group.invite_code }}</code>
+        </div>
+        {% if membership.role == "admin" %}
+          <form method="POST" action="{{ url_for('delete_group', group_id=group.id) }}"
+                onsubmit="return confirm('Delete this shared group and all its options?');">
+            <button type="submit" class="btn-danger">Delete Group</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="member-list">
+        <span class="muted">Members:</span>
+        {% for gm in group_members %}
+          <span class="member-chip">
+            {{ gm.user.username }} ({{ gm.role }})
+            {% if membership.role == "admin" and gm.user_id != current_user.id %}
+              <form method="POST"
+                    action="{{ url_for('remove_member', group_id=group.id, member_id=gm.id) }}"
+                    class="inline-form">
+                <button type="submit" class="chip-remove" title="Remove member">&times;</button>
+              </form>
+            {% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 
   <!-- Result banner (shows after clicking Prune & Pick) -->
   {% if result %}

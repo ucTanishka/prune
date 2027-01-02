@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from werkzeug.security import generate_password_hash
 from app import app
 from models import (
     db,
@@ -19,17 +20,23 @@ def seed_database():
             print("Database already seeded — skipping.")
             return
 
-        # 1. Sample user
+        # 1. Two sample users with real hashed passwords
         demo_user = User(
             username="demo_user",
             email="demo@example.com",
-            password_hash="placeholder-until-step-4",
+            password_hash=generate_password_hash("demo1234"),
             default_exclusions="peanut",
         )
-        db.session.add(demo_user)
+        alex_user = User(
+            username="alex",
+            email="alex@example.com",
+            password_hash=generate_password_hash("alex1234"),
+            default_exclusions="seafood",
+        )
+        db.session.add_all([demo_user, alex_user])
         db.session.flush()
 
-        # 2. Two personal lists to test food + non-food items
+        # 2. Personal lists
         food_group = DecisionGroup(
             name="My Food Spots",
             list_type="food",
@@ -44,15 +51,23 @@ def seed_database():
             created_by=demo_user.id,
             is_personal=True,
         )
-        db.session.add_all([food_group, outfit_group])
+        alex_group = DecisionGroup(
+            name="Alex's Spots",
+            list_type="food",
+            invite_code="PERSONAL-ALEX-1",
+            created_by=alex_user.id,
+            is_personal=True,
+        )
+        db.session.add_all([food_group, outfit_group, alex_group])
         db.session.flush()
 
         db.session.add_all([
             GroupMember(group_id=food_group.id, user_id=demo_user.id, role="admin"),
             GroupMember(group_id=outfit_group.id, user_id=demo_user.id, role="admin"),
+            GroupMember(group_id=alex_group.id, user_id=alex_user.id, role="admin"),
         ])
 
-        # 3. Sample food options (cost & distance filled in)
+        # 3. Sample food & outfit options for demo_user
         food_options = [
             ("Saravana Corner", "South Indian", 140, 1.2, "veg,quick"),
             ("Pepper Dosa House", "South Indian", 180, 2.0, "veg,spicy"),
@@ -66,7 +81,6 @@ def seed_database():
             ("Chaat Junction", "Street Food", 120, 0.7, "veg,spicy,quick"),
         ]
 
-        # 4. Sample outfit options (cost & distance left as None)
         outfit_options = [
             ("Black Hoodie + Jeans", "Casual", None, None, "warm,casual,no-iron"),
             ("Cotton Kurti + Palazzo", "Everyday", None, None, "light,breathable,casual"),
@@ -104,7 +118,7 @@ def seed_database():
 
         db.session.flush()
 
-        # 5. Past picks to test cooldown windows
+        # 4. Past picks for cooldown testing
         now = datetime.now(timezone.utc)
         events = [
             DecisionEvent(
@@ -135,7 +149,7 @@ def seed_database():
         db.session.add_all(events)
         db.session.flush()
 
-        # 6. Sample ratings (other items stay unrated to test neutral defaults)
+        # 5. Sample ratings
         ratings = [
             Rating(item_id=items["Saravana Corner"].id, user_id=demo_user.id, event_id=events[0].id, score=5),
             Rating(item_id=items["Wok & Bowl"].id, user_id=demo_user.id, event_id=events[1].id, score=4),
@@ -147,7 +161,7 @@ def seed_database():
         db.session.commit()
 
         print(
-            f"Seeded {User.query.count()} user, "
+            f"Seeded {User.query.count()} users, "
             f"{DecisionGroup.query.count()} groups, "
             f"{OptionItem.query.count()} options, "
             f"{DecisionEvent.query.count()} events, "

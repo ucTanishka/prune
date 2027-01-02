@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Manage Groups — Prune{% endblock %}
+
+{% block content %}
+  <div class="grid">
+    <section class="card">
+      <h3>Create a List or Group</h3>
+      <form method="POST" action="{{ url_for('create_group') }}" class="stack">
+        <label>
+          Name *
+          <input type="text" name="name" required placeholder="e.g. Friday Dinner Squad">
+        </label>
+        <label>
+          List type
+          <select name="list_type">
+            <option value="food">Food / Restaurants</option>
+            <option value="spots">Date &amp; Hangout Spots</option>
+            <option value="outfits">Outfits</option>
+            <option value="general">General</option>
+          </select>
+        </label>
+        <label>
+          Scope
+          <select name="scope">
+            <option value="shared">Shared Group (friends can join via code)</option>
+            <option value="personal">Personal List (only me)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h3>Join a Friend's Group</h3>
+      <p class="muted">Enter the 6-character invite code shared by a group admin.</p>
+      <form method="POST" action="{{ url_for('join_group') }}" class="stack">
+        <label>
+          Invite Code *
+          <input type="text" name="invite_code" required placeholder="e.g. A4F9C2">
+        </label>
+        <button type="submit" class="btn">Join Group</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <h3>Your Lists &amp; Groups ({{ memberships|length }})</h3>
+    {% if memberships %}
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Scope</th>
+            <th>Your Role</th>
+            <th>Invite Code</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in memberships %}
+            <tr>
+              <td><strong>{{ m.group.name }}</strong></td>
+              <td>{{ m.group.list_type }}</td>
+              <td>{{ "Personal" if m.group.is_personal else "Shared" }}</td>
+              <td><span class="role-tag">{{ m.role }}</span></td>
+              <td>
+                {% if m.group.is_personal %}
+                  <span class="muted">Private</span>
+                {% else %}
+                  <code>{{ m.group.invite_code }}</code>
+                {% endif %}
+              </td>
+              <td class="align-right">
+                <a href="{{ url_for('view_group', group_id=m.group.id) }}">Open</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No groups yet — create or join one above.</p>
+    {% endif %}
+  </section>
+{% endblock %}

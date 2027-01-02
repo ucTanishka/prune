@@ -10,7 +10,19 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="{{ url_for('home') }}">Prune</a>
-      <span class="tagline">Solo MVP &middot; Constraint-Based Decision Engine</span>
+      <nav class="nav-links">
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('home') }}">My Lists</a>
+          <a href="{{ url_for('manage_groups') }}">Groups</a>
+          <span class="user-pill">{{ current_user.username }}</span>
+          <form method="POST" action="{{ url_for('logout') }}" class="inline-form">
+            <button type="submit" class="nav-btn">Log Out</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}">Log In</a>
+          <a href="{{ url_for('register') }}">Sign Up</a>
+        {% endif %}
+      </nav>
     </div>
   </header>
 

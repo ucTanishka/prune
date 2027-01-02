@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Log In — Prune{% endblock %}
+
+{% block content %}
+  <section class="card auth-card">
+    <h2>Log In to Prune</h2>
+    <form method="POST" action="{{ url_for('login') }}" class="stack">
+      <label>
+        Email
+        <input type="email" name="email" required placeholder="you@example.com">
+      </label>
+      <label>
+        Password
+        <input type="password" name="password" required>
+      </label>
+      <button type="submit" class="btn btn-primary">Log In</button>
+    </form>
+    <p class="muted auth-footer">
+      New here? <a href="{{ url_for('register') }}">Create an account</a>
+    </p>
+  </section>
+{% endblock %}
